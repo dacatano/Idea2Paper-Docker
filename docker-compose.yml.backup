@@ -1,0 +1,27 @@
+services:
+  i2p-lab:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: I2P-Machine
+    hostname: I2P-Research
+    ports:
+      - "8501:8501"
+    env_file:
+      - .env
+    volumes:
+      # Mapea tu carpeta local con la del contenedor para persistencia total
+      - .:/app
+      # Evita que las librerías instaladas en el contenedor se mezclen con el host
+      - /app/venv
+      - /app/__pycache__
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:8501/_stcore/health"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+
+networks:
+  default:
+    name: i2p-network

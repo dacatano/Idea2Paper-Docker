@@ -1,0 +1,18 @@
+
+services:
+  i2p-lab:
+    build: .
+    container_name: I2P-Researcher
+    volumes:
+      - .:/app
+    env_file:
+      - .env
+    # Esto permite que el contenedor vea a SearXNG si este está en el puerto 8080 de tu Windows
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    stdin_open: true
+    tty: true
+
+networks:
+  default:
+    name: i2p-network

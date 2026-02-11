@@ -1,0 +1,49 @@
+# 1. Base estable (Python 3.11 sobre Debian Slim)
+FROM python:3.11-slim-bookworm
+
+# 2. Metadatos de la imagen
+LABEL maintainer="I2P-Research-Team"
+LABEL description="Containerized environment for Idea2Paper Research Agent"
+
+# 3. Variables de entorno para estabilidad
+ENV PYTHONDONTWRITEBYTECODE=1 \
+    PYTHONUNBUFFERED=1 \
+    HOSTNAME=I2P-Research
+
+WORKDIR /app
+
+# 4. Instalación de dependencias del sistema
+# Se incluye 'curl' para el Healthcheck y 'git' por si el repo lo usa internamente
+RUN apt-get update && apt-get install -y --no-install-recommends \
+    git \
+    curl \
+    build-essential \
+    && rm -rf /var/lib/apt/lists/*
+
+# 5. Creación del usuario personalizado I2P-Agent
+# Creamos el usuario y le damos la propiedad de la carpeta /app antes de cambiar de usuario
+RUN useradd -m I2P-Agent && chown -R I2P-Agent:I2P-Agent /app
+USER I2P-Agent
+
+# Asegurar que los binarios instalados por el usuario estén en el PATH
+ENV PATH="/home/I2P-Agent/.local/bin:${PATH}"
+
+# 6. Instalación de dependencias de Python
+# Copiamos solo el requirements primero para aprovechar la caché de capas de Docker
+COPY --chown=I2P-Agent:I2P-Agent requirements.txt .
+RUN pip install --no-cache-dir --user --upgrade pip && \
+    pip install --no-cache-dir --user -r requirements.txt
+
+# 7. Copia del código fuente
+COPY --chown=I2P-Agent:I2P-Agent . .
+
+# 8. Exponer el puerto de la interfaz (Streamlit)
+EXPOSE 8501
+
+# 9. Healthcheck para monitorear que el agente esté "vivo"
+HEALTHCHECK --interval=30s --timeout=10s --start-period=5s --retries=3 \
+    CMD curl -f http://localhost:8501/_stcore/health || exit 1
+
+# 10. Comando de ejecución
+# Agregamos parámetros para que Streamlit acepte conexiones externas en Docker
+CMD ["streamlit", "run", "src/app.py", "--server.port=8501", "--server.address=0.0.0.0"]
